@@ -1,0 +1,1011 @@
+/* ============ Liquid Calendar · 液态玻璃桌面日历 ============ */
+
+/* 灵动岛「胶囊 ↔ 小横条」形变的唯一进度量：0 = 完整灵动岛，1 = 锚点小横条。
+   岛体的高度 / 圆角 / 内边距 / 位移 / 缩放、两侧肩角的伸缩与淡出、内部文字的淡出，
+   全部由这一个进度值换算得出，只有一条时间曲线，不存在先收肩角再收岛体的第二段动画。 */
+@property --collapse {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+/* 悬停放大倍率单独走属性过渡，避免与形变进度互相覆盖 */
+@property --hover {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+:root {
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --panel-w: 560px;
+  --panel-h: auto;
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.14);
+  --radius: 28px;
+
+  --glass-bg: rgba(255, 255, 255, 0.58);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  /* 毛玻璃强度：由设置面板滑块驱动，主面板与桌面日历共用 */
+  --glass-blur-px: 40px;
+  --glass-blur: blur(var(--glass-blur-px)) saturate(190%);
+  --glass-strength: 78;
+  /* 弹出日历卡片：底色 RGB + 透明度（由“弹出日历透明度”滑块驱动 --popup-alpha） */
+  --popup-bg-rgb: 255, 255, 255;
+  --popup-alpha: 0.3;
+  /* 桌面日历：卡片底色 RGB + 透明度（由“背景透明度”滑块驱动 --desktop-alpha） */
+  --desktop-bg-rgb: 255, 255, 255;
+  --desktop-alpha: 0.6;
+  --text-1: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #a1a1a6;
+  --cell-hover: rgba(0, 0, 0, 0.05);
+  --cell-event-bg: rgba(10, 132, 255, 0.09);
+  --divider: rgba(0, 0, 0, 0.07);
+  --shadow: 0 22px 70px rgba(0, 0, 0, 0.20), 0 4px 14px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --tooltip-bg: rgba(28, 28, 30, 0.86);
+  --tooltip-text: #fff;
+  --modal-bg: rgba(250, 250, 252, 0.78);
+  --settings-bg: #fafafc; /* 设置面板：纯色不透明背景 */
+  --input-bg: rgba(255, 255, 255, 0.7);
+  --input-border: rgba(0, 0, 0, 0.1);
+  /* 顶部小横条：配色跟随主题 */
+  --bar-bg: rgba(255, 255, 255, 0.84);
+  --bar-bg-hover: #ffffff;
+  --bar-shadow: 0 3px 12px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  /* 顶部灵动岛：使用独立颜色设置（默认近黑渐变），不随主题变化 */
+  /* 渐变由上至下：上暗下亮，贴顶时顶部暗色与屏幕黑边自然融合 */
+  --island-bg: linear-gradient(180deg, #050506, #161618);
+  --island-fg: #f5f5f7;
+  --island-fg-dim: rgba(255, 255, 255, 0.72);
+  --island-sep: rgba(255, 255, 255, 0.35);
+  --island-chip-bg: rgba(255, 255, 255, 0.14);
+  --island-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  --island-ring: rgba(255, 255, 255, 0.32);
+  --island-shine: rgba(255, 255, 255, 0.10);
+  --island-dock-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body[data-theme="dark"] {
+  --glass-bg: rgba(32, 32, 34, 0.66);
+  --popup-bg-rgb: 32, 32, 34;
+  --desktop-bg-rgb: 22, 22, 24;
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-blur: blur(var(--glass-blur-px)) saturate(170%);
+  --text-1: #f5f5f7;
+  --text-2: #a1a1a6;
+  --text-3: #6e6e73;
+  --cell-hover: rgba(255, 255, 255, 0.09);
+  --cell-event-bg: rgba(10, 132, 255, 0.22);
+  --divider: rgba(255, 255, 255, 0.1);
+  --shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --tooltip-bg: rgba(246, 246, 248, 0.94);
+  --tooltip-text: #1d1d1f;
+  --modal-bg: rgba(36, 36, 38, 0.82);
+  --settings-bg: #232326;
+  --input-bg: rgba(255, 255, 255, 0.08);
+  --input-border: rgba(255, 255, 255, 0.14);
+  --bar-bg: rgba(58, 58, 62, 0.9);
+  --bar-bg-hover: rgba(82, 82, 88, 0.94);
+  --bar-shadow: 0 3px 12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+body[data-theme="custom"] {
+  --glass-bg: rgba(20, 20, 24, 0.34);
+  --popup-bg-rgb: 20, 20, 24;
+  --desktop-bg-rgb: 20, 20, 24;
+  --glass-border: rgba(255, 255, 255, 0.3);
+  --glass-blur: blur(var(--glass-blur-px)) saturate(150%);
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.78);
+  --text-3: rgba(255, 255, 255, 0.55);
+  --cell-hover: rgba(255, 255, 255, 0.16);
+  --cell-event-bg: rgba(255, 255, 255, 0.18);
+  --divider: rgba(255, 255, 255, 0.18);
+  --shadow: 0 24px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --tooltip-bg: rgba(20, 20, 22, 0.9);
+  --tooltip-text: #fff;
+  --modal-bg: rgba(30, 30, 34, 0.86);
+  --settings-bg: #1e1e22;
+  --input-bg: rgba(255, 255, 255, 0.12);
+  --input-border: rgba(255, 255, 255, 0.22);
+  --bar-bg: rgba(20, 20, 24, 0.52);
+  --bar-bg-hover: rgba(20, 20, 24, 0.72);
+  --bar-shadow: 0 3px 12px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+body.preview {
+  background: radial-gradient(1200px 600px at 70% 10%, #3b6ea5 0%, transparent 60%),
+              radial-gradient(900px 500px at 10% 90%, #7a4b8c 0%, transparent 55%),
+              linear-gradient(135deg, #16243a, #241a35 60%, #101a2b);
+}
+
+button, input, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+button { border: none; background: none; cursor: pointer; }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hidden { display: none !important; }
+
+/* ---------- 自定义背景图层 ---------- */
+.calendar-panel::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background-image: var(--custom-bg, none);
+  background-size: cover;
+  background-position: center;
+  filter: brightness(var(--bg-brightness, 1));
+  opacity: 0;
+  transition: opacity .4s ease;
+  z-index: 0;
+}
+body[data-theme="custom"] .calendar-panel::before { opacity: 1; }
+.calendar-panel > * { position: relative; z-index: 2; }
+
+/* ---------- 顶部灵动岛 / 小横条 ---------- */
+/* 形变统一由 body 上的 --collapse 过渡驱动，子元素继承同一个动画中的进度值 */
+body { transition: --collapse .6s var(--spring); }
+body.island-bar { --collapse: 1; }
+
+.island-zone {
+  position: absolute;
+  top: 14px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dynamic-island {
+  position: relative;
+  display: flex;
+  /* 让 width:auto 与固定 132px 之间也能做过渡，收成横条 / 长回胶囊时宽度不再瞬间跳变 */
+  interpolate-size: allow-keywords;
+  align-items: center;
+  gap: calc(11px * var(--island-s, 1));
+  /* 以下尺寸全部由 --collapse 换算：0 时就是原来的胶囊尺寸，1 时是 132×6 的锚点横条 */
+  height: calc(var(--island-h, 46px) + (6px - var(--island-h, 46px)) * var(--collapse, 0));
+  padding: 0 calc(20px * var(--island-s, 1) * (1 - var(--collapse, 0)));
+  /* 贴顶过渡：--dock-t 0=胶囊(上下均大圆角) 1=贴顶形态(顶部平直由外翻弧过渡、下角保留圆角)，圆角像素由脚本写入 */
+  border-radius:
+    calc(var(--island-r-top, 28px) + (6px - var(--island-r-top, 28px)) * var(--collapse, 0))
+    calc(var(--island-r-top, 28px) + (6px - var(--island-r-top, 28px)) * var(--collapse, 0))
+    calc(var(--island-r-bottom, 28px) + (6px - var(--island-r-bottom, 28px)) * var(--collapse, 0))
+    calc(var(--island-r-bottom, 28px) + (6px - var(--island-r-bottom, 28px)) * var(--collapse, 0));
+  background: var(--island-bg);
+  color: var(--island-fg);
+  box-shadow: var(--island-shadow);
+  line-height: 1;
+  /* 展开成横条时停在灵动岛原本的上下居中位置：(岛高 - 6) / 2，随进度同步下移 */
+  transform: translateY(calc((var(--island-h, 46px) - 6px) / 2 * var(--collapse, 0)));
+  /* 收到横条时轻微缩小（0.98），与位移、高度同一进度，没有第二段补间 */
+  scale: calc((1 - 0.02 * var(--collapse, 0)) * var(--hover, 1));
+  opacity: calc(1 - 0.05 * var(--collapse, 0));
+  /* 宽度用与 --collapse 完全相同的时长与缓动，二者按同一时间函数推进；shadow 跟随形态切换 */
+  transition: width .6s var(--spring), box-shadow .3s ease, --hover .28s var(--spring);
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 90vw;
+}
+.dynamic-island:hover { --hover: 1.045; }
+/* 贴顶形态：与屏幕顶部边框融为一体，悬停不再整体放大以免脱开顶边 */
+.dynamic-island.docked { box-shadow: var(--island-dock-shadow); }
+.dynamic-island.docked:hover { --hover: 1; }
+
+/* 贴顶时的外翻过渡圆角：朝外弯，弧线从岛体两侧平滑切到屏幕顶边直线 */
+.island-shoulder {
+  position: absolute;
+  top: 0;
+  width: calc(var(--island-shoulder, 18px) + 1px);
+  height: var(--island-shoulder, 18px);
+  pointer-events: none;
+  opacity: 0;
+  background: var(--island-bg);
+  background-size: 100% var(--island-h, 46px);
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  /* 肩角自身也参与「长出 / 收回」：以贴着岛体的那一端为锚点伸缩 */
+  transform-origin: 100% 0;
+}
+/* 向左/右多覆盖岛体 1px，消除两块独立渲染产生的亚像素接缝细线 */
+.island-shoulder-left {
+  right: calc(100% - 1px);
+  transform-origin: 100% 0;
+  -webkit-mask-image: radial-gradient(circle var(--island-shoulder, 18px) at 0% 100%, transparent calc(var(--island-shoulder, 18px) - 0.6px), #000 var(--island-shoulder, 18px));
+  mask-image: radial-gradient(circle var(--island-shoulder, 18px) at 0% 100%, transparent calc(var(--island-shoulder, 18px) - 0.6px), #000 var(--island-shoulder, 18px));
+}
+.island-shoulder-right {
+  left: calc(100% - 1px);
+  transform-origin: 0 0;
+  -webkit-mask-image: radial-gradient(circle var(--island-shoulder, 18px) at 100% 100%, transparent calc(var(--island-shoulder, 18px) - 0.6px), #000 var(--island-shoulder, 18px));
+  mask-image: radial-gradient(circle var(--island-shoulder, 18px) at 100% 100%, transparent calc(var(--island-shoulder, 18px) - 0.6px), #000 var(--island-shoulder, 18px));
+}
+/* 高光也照到外翻圆角：用与岛体完全相同的渐变层与横扫动画，只是被肩角形状裁切 */
+.island-shoulder::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: var(--island-w, 240px);
+  height: var(--island-h, 46px);
+  background: linear-gradient(120deg, transparent 20%, var(--island-shine) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: islandShine 6s ease-in-out infinite;
+  pointer-events: none;
+}
+.island-shoulder-left::after { left: var(--island-shoulder, 18px); }
+.island-shoulder-right::after { left: calc(1px - var(--island-w, 240px)); }
+.island-zone .island-shoulder {
+  /* --sh：贴顶程度带来的可见度（0.35 以下不出现）；--sh-scale：贴顶程度带来的原始大小 */
+  --sh: clamp(0, calc((var(--dock-t, 0) - 0.35) / 0.65), 1);
+  --sh-scale: clamp(0.2, calc(0.2 + 0.8 * var(--dock-t, 0)), 1);
+  /* 收成横条时，肩角按同一个 --collapse 进度连续缩回 0.2 并淡出，与岛体同一节奏、同时开始同时结束；
+     同时跟着岛体一起下移（岛体 translateY 到垂直居中位置），始终保持贴在岛体上沿，不会与岛体分离 */
+  opacity: calc(var(--sh) * (1 - var(--collapse, 0)));
+  transform:
+    translateY(calc((var(--island-h, 46px) - 6px) / 2 * var(--collapse, 0)))
+    scale(calc(0.2 + (var(--sh-scale) - 0.2) * (1 - var(--collapse, 0))));
+}
+body:not([data-island-mode="island"]) .island-shoulder { display: none; }
+/* 岛体内容（时间 / 日期 / 日程 / 高光）随收缩进度淡出：在进度最前端的 0.14 内完成淡出，
+   收成横条时文字第一时间隐去（不会被窄横条裁切），还原时等横条长回接近满宽后才显现 */
+.dynamic-island > * { opacity: clamp(0, calc((0.14 - var(--collapse, 0)) / 0.14), 1); }
+.island-time { font-size: calc(16px * var(--island-s, 1)); font-weight: 700; letter-spacing: .4px; font-variant-numeric: tabular-nums; }
+.island-sep { width: calc(3px * var(--island-s, 1)); height: calc(3px * var(--island-s, 1)); border-radius: 50%; background: var(--island-sep); }
+.island-date { font-size: calc(13px * var(--island-s, 1)); color: var(--island-fg-dim); font-weight: 500; }
+.island-events { display: flex; align-items: center; gap: calc(5px * var(--island-s, 1)); }
+/* 当天没有日程时移除空占位，避免末尾多出一个 gap 导致文字整体偏左 */
+.island-events:empty { display: none; }
+.island-event-chip {
+  font-size: calc(11px * var(--island-s, 1)); font-weight: 600;
+  line-height: 1.15;
+  padding: calc(3px * var(--island-s, 1)) calc(9px * var(--island-s, 1)); border-radius: calc(10px * var(--island-s, 1));
+  background: var(--island-chip-bg);
+  max-width: 130px; overflow: hidden; text-overflow: ellipsis;
+}
+.island-event-dot { width: calc(7px * var(--island-s, 1)); height: calc(7px * var(--island-s, 1)); border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.island-glow {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, transparent 20%, var(--island-shine) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: islandShine 6s ease-in-out infinite;
+}
+@keyframes islandShine { 0%,60% { transform: translateX(-100%); } 85%,100% { transform: translateX(120%); } }
+
+.hint-line {
+  width: 132px; height: 6px;
+  border-radius: 6px;
+  background: var(--bar-bg);
+  box-shadow: var(--bar-shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform .6s var(--spring), width .55s var(--spring), height .55s var(--spring), background .3s ease, box-shadow .3s ease, opacity .35s ease;
+  display: none;
+}
+.hint-line:hover { transform: scaleX(1.14); background: var(--bar-bg-hover); }
+
+body[data-island-mode="line"] .dynamic-island { display: none; }
+body[data-island-mode="line"] .hint-line { display: block; }
+body:not([data-island-mode="line"]):not([data-island-mode="none"]) .hint-line { display: none; }
+body[data-island-mode="none"] .island-zone { display: none; }
+body.hide-island .island-zone { display: none; }
+
+/* 锚点横条只额外指定宽度（auto → 132px，与 --collapse 同一条运动曲线）与投影形态；
+   高度 / 圆角 / 内边距 / 位移 / 缩放 / 文字淡出全部由 --collapse 统一驱动 */
+body.island-bar[data-island-mode="island"] .dynamic-island {
+  width: 132px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.42), inset 0 0 0 1px var(--island-ring), inset 0 1px 0 rgba(255,255,255,.25);
+}
+body.panel-open .hint-line { width: 92px; opacity: .7; }
+
+/* ---------- 灵动岛移动位置：居中虚线 / 右键菜单 / 确认条 ---------- */
+#island-center-guide {
+  position: absolute;
+  top: 0; left: 50%; height: 100%; width: 2px;
+  transform: translateX(-50%);
+  background: repeating-linear-gradient(to bottom, rgba(10, 132, 255, 0.95) 0 7px, rgba(255, 255, 255, 0.95) 7px 14px);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.28);
+  border-radius: 1px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 38;
+  transition: opacity .18s ease;
+}
+#island-center-guide.show { opacity: 0.85; }
+
+body.island-editing #dynamic-island {
+  cursor: grab;
+  outline: 2px dashed rgba(10, 132, 255, 0.72);
+  outline-offset: 3px;
+}
+body.island-dragging #dynamic-island { cursor: grabbing; }
+body.island-dragging { cursor: grabbing !important; }
+
+.island-menu {
+  position: absolute;
+  z-index: 95;
+  min-width: 208px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--settings-bg);
+  color: var(--text-1);
+  border: 1px solid var(--divider);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
+  animation: islandMenuIn .16s ease;
+}
+@keyframes islandMenuIn {
+  from { opacity: 0; transform: translateY(-4px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.island-menu-item {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px; font-weight: 600;
+  color: var(--text-1);
+  text-align: left;
+  transition: background .15s ease, color .15s ease;
+}
+.island-menu-item svg { width: 15px; height: 15px; flex: none; stroke-width: 1.9; }
+.island-menu-item:hover { background: var(--accent); color: #fff; }
+.island-menu-item.island-menu-danger { color: #ff453a; }
+.island-menu-item.island-menu-danger:hover { background: rgba(255, 69, 58, 0.15); color: #ff453a; }
+
+/* 右键菜单内的尺寸 / 圆角调节 */
+.island-menu-adjust {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 5px;
+  padding: 8px 8px 5px;
+  border-top: 1px solid var(--divider);
+}
+.island-adjust-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.island-adjust-label { flex: none; width: 26px; color: var(--text-2); }
+.island-adjust-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  width: 112px;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.island-adjust-val {
+  flex: none;
+  width: 38px;
+  text-align: right;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.island-move-bar {
+  position: absolute;
+  z-index: 96;
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px 7px 14px;
+  border-radius: 999px;
+  background: var(--settings-bg);
+  color: var(--text-1);
+  border: 1px solid var(--divider);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: islandMenuIn .2s ease;
+}
+.island-move-tip { font-size: 12px; font-weight: 600; color: var(--text-2); margin-right: 2px; }
+.island-move-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px; font-weight: 700;
+  color: var(--text-1);
+  background: var(--cell-hover);
+  transition: background .2s ease, color .2s ease, filter .2s ease;
+}
+.island-move-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.island-move-btn.primary { background: var(--accent); color: #fff; }
+.island-move-btn.primary:hover { background: var(--accent); color: #fff; filter: brightness(1.08); }
+
+/* ---------- 日历主面板 ---------- */
+.calendar-panel {
+  position: absolute;
+  top: 68px; left: 50%;
+  width: var(--panel-w);
+  min-width: 400px; max-width: 820px;
+  padding: 20px 20px 14px;
+  border-radius: var(--radius);
+  /* 透明度由“弹出日历透明度”滑块驱动；毛玻璃模糊保留 */
+  background: rgba(var(--popup-bg-rgb), var(--popup-alpha));
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow);
+  transform-origin: top center;
+  transform: translateX(-50%) translateY(-52px) scale(0.08, 0.02);
+  opacity: 0;
+  pointer-events: none;
+  isolation: isolate;
+  transition: transform .64s var(--spring), opacity .32s ease;
+  z-index: 30;
+}
+.calendar-panel.open {
+  transform: translateX(-50%) translateY(0) scale(1, 1);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 点击外部关闭：面板展开时铺满视口的透明遮罩，z-index 低于面板(30)与灵动岛(40)。
+   主窗口是全屏透明穿透层，透明处点击本会穿透到桌面，此遮罩专门接住“点外部”的点击。 */
+#outside-catcher {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: none;
+  background: transparent;
+}
+body.panel-open:not(.desktop-mode) #outside-catcher { display: block; }
+
+.panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.month-nav { display: flex; align-items: center; gap: 4px; }
+.month-title { font-size: 19px; font-weight: 700; min-width: 118px; text-align: center; letter-spacing: .3px; }
+.nav-btn, .icon-btn {
+  width: 32px; height: 32px; border-radius: 10px;
+  display: grid; place-items: center;
+  color: var(--text-2);
+  transition: background .2s ease, transform .3s var(--spring), color .2s ease;
+}
+.nav-btn svg { width: 17px; height: 17px; }
+.nav-btn:hover, .icon-btn:hover { background: var(--cell-hover); color: var(--text-1); transform: scale(1.1); }
+.nav-btn:active, .icon-btn:active { transform: scale(.9); }
+.header-actions { display: flex; gap: 2px; }
+.icon-btn svg { width: 18px; height: 18px; }
+
+.other-events-btn {
+  display: flex; align-items: center; gap: 3px;
+  height: 24px; padding: 0 8px; margin-left: 4px;
+  border-radius: 12px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12px; font-weight: 700;
+  animation: bellPulse 2.4s ease-in-out infinite;
+}
+.other-events-btn.other-events-prev { margin-left: 0; margin-right: 4px; }
+.other-events-btn svg { width: 13px; height: 13px; }
+@keyframes bellPulse { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-12deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } }
+
+.weekdays {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  text-align: center; font-size: 12px; font-weight: 600;
+  color: var(--text-3); margin-bottom: 6px;
+}
+.weekdays .weekend { color: #ff9f0a; }
+
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.day-cell {
+  position: relative;
+  aspect-ratio: 1 / 1.06;
+  min-height: 60px;
+  border-radius: 12px;
+  font-size: 13px; font-weight: 600;
+  transition: transform .32s var(--spring), background .25s ease, box-shadow .25s ease;
+  cursor: pointer;
+}
+/* 日期内容整体垂直居中：数字 + 日程条目作为一组居中，避免单条时下方留白 */
+.cell-inner {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 2px; padding: 3px 0;
+}
+.day-num {
+  min-width: 26px; height: 26px; line-height: 26px;
+  text-align: center; font-size: 16px; font-weight: 700;
+  flex: none;
+  transition: background .25s ease, color .25s ease, box-shadow .25s ease, font-size .3s var(--spring), height .3s var(--spring), line-height .3s var(--spring), min-width .3s var(--spring);
+}
+/* 无日程的格子：数字放大居中，占用整格 */
+.day-cell.no-events .day-num {
+  min-width: 40px; height: 40px; line-height: 40px;
+  font-size: 21px; font-weight: 600;
+}
+/* 单日程格子：数字放大到与无日程一样大 */
+.day-cell.single-event .day-num {
+  min-width: 32px; height: 32px; line-height: 32px;
+  font-size: 21px; font-weight: 700;
+}
+.day-cell:hover { background: var(--cell-hover); transform: scale(1.06); z-index: 3; }
+.day-cell:active { transform: scale(.94); }
+.day-cell.other-month { opacity: .42; }
+.day-cell.other-month:hover { opacity: .92; }
+/* 休息日（周末 / 法定节假日）数字标橙；单休上班日强制恢复普通文字色 */
+.day-cell.weekend:not(.today) .day-num,
+.day-cell.rest-orange:not(.today) .day-num { color: #ff9f0a; }
+.day-cell.workday-single:not(.today) .day-num { color: var(--text-1); }
+/* 法定节假日：淡淡的橙色底，与普通周末区分 */
+.day-cell.holiday:not(.today) { background: rgba(255, 159, 10, 0.10); }
+.day-cell.holiday.has-events { background: rgba(255, 159, 10, 0.14); }
+.day-cell.has-events { background: var(--cell-event-bg); }
+.day-cell.has-events:hover { box-shadow: 0 4px 14px rgba(10,132,255,.18); }
+.day-cell.today {
+  background: var(--cell-event-bg);
+  box-shadow: inset 0 0 0 1.5px rgba(10,132,255,.5), 0 4px 12px rgba(10,132,255,.16);
+}
+.day-cell.today .day-num {
+  min-width: 28px; height: 28px; line-height: 28px;
+  border-radius: 14px; color: #fff !important; font-weight: 800;
+  background: linear-gradient(145deg, #0a84ff, #5ac8fa);
+  box-shadow: 0 3px 9px rgba(10,132,255,.5), inset 0 1px 0 rgba(255,255,255,.4);
+}
+/* 今天且无日程：圆形放大居中 */
+.day-cell.today.no-events .day-num {
+  min-width: 40px; height: 40px; line-height: 40px;
+  border-radius: 20px; font-size: 21px;
+}
+/* 今天且单日程：数字放大到与无日程一样大 */
+.day-cell.today.single-event .day-num {
+  min-width: 32px; height: 32px; line-height: 32px;
+  border-radius: 16px; font-size: 21px;
+}
+/* 农历文字：仅在无日程格子的数字下方显示 */
+.lunar-text {
+  font-size: 10.5px; line-height: 1; font-weight: 600;
+  color: var(--text-1); opacity: .55;
+  flex: none; white-space: nowrap;
+}
+.day-cell.today .lunar-text { color: var(--text-1); opacity: .7; }
+body[data-show-lunar="0"] .lunar-text { display: none; }
+/* 节气：替换农历日期显示 */
+.lunar-text.term-text { color: #2eab5e; opacity: .95; font-weight: 700; }
+body[data-theme="dark"] .lunar-text.term-text,
+body[data-theme="custom"] .lunar-text.term-text { color: #30d158; }
+/* 法定节假日：节日名替换农历日期显示（不受“显示农历”开关影响） */
+.sub-text {
+  font-size: 10.5px; line-height: 1; font-weight: 800;
+  flex: none; white-space: nowrap;
+}
+.sub-text.holiday-text { color: #ff9f0a; opacity: 1; }
+.day-cell.today .sub-text.holiday-text { color: #ff9f0a; opacity: 1; text-shadow: 0 0 4px rgba(255,255,255,.65); }
+.day-cell.today:hover { transform: scale(1.09); }
+.day-cell.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Mac 风格日程条目：左侧色条 + 最多 5 字标题，宽度随内容自适应并居中 */
+.cell-events {
+  display: flex; flex-direction: column; gap: 3px;
+  width: 100%; padding: 0 4px;
+  align-items: center;
+}
+.cell-event {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  max-width: 100%;
+  height: 16px; padding: 0 4px; border-radius: 5px;
+  font-size: 9.5px; font-weight: 700; line-height: 1;
+  white-space: nowrap; overflow: hidden;
+}
+.cell-event .ce-bar {
+  width: 2px; height: 11px; border-radius: 2px;
+  background: var(--ev-color); flex: none;
+}
+.cell-event .ce-title { overflow: hidden; text-overflow: ellipsis; }
+.day-cell.today .cell-event { background: rgba(255,255,255,.55) !important; }
+body[data-theme="dark"] .day-cell.today .cell-event,
+body[data-theme="custom"] .day-cell.today .cell-event { background: rgba(255,255,255,.18) !important; }
+.other-flag {
+  position: absolute; top: 3px; right: 4px;
+  font-size: 9px; line-height: 1; color: var(--accent);
+}
+.remind-badge { position: absolute; top: 3px; left: 4px; font-size: 9px; line-height: 1; z-index: 4; }
+/* “休”/“班”角标：右上角，橙底白字 / 灰蓝底白字 */
+.rest-badge, .work-badge {
+  position: absolute; top: 3px; right: 4px;
+  font-size: 9px; font-weight: 800; line-height: 1;
+  min-width: 14px; height: 14px; padding: 0 2px;
+  display: grid; place-items: center;
+  border-radius: 4px; color: #fff; z-index: 4;
+  box-shadow: 0 1px 3px rgba(0,0,0,.18);
+}
+.rest-badge { background: linear-gradient(145deg, #ffb340, #ff9500); }
+.work-badge { background: linear-gradient(145deg, #8e8e93, #636366); }
+.more-count {
+  position: absolute; bottom: 3px; right: 5px;
+  font-size: 10px; font-weight: 800; color: var(--accent);
+}
+
+/* 悬浮详情中的节假日 / 作息说明 */
+.tooltip-holiday { font-size: 11px; font-weight: 700; color: #ff9f0a; margin-bottom: 7px; }
+.tooltip-holiday.tooltip-work { color: #8e8e93; }
+.tooltip-holiday.tooltip-term { color: #2eab5e; }
+body[data-theme="dark"] .tooltip-holiday.tooltip-term { color: #30d158; }
+
+.panel-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--divider);
+}
+.footer-hint { font-size: 11px; color: var(--text-3); }
+.quick-add-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 6px 12px; border-radius: 12px;
+  background: var(--accent); color: #fff;
+  font-size: 12px; font-weight: 600;
+  transition: transform .3s var(--spring), box-shadow .25s ease;
+  box-shadow: 0 4px 12px rgba(10, 132, 255, .3);
+}
+.quick-add-btn svg { width: 14px; height: 14px; stroke-width: 2.5; }
+.quick-add-btn:hover { transform: scale(1.07); box-shadow: 0 6px 16px rgba(10, 132, 255, .45); }
+.quick-add-btn:active { transform: scale(.93); }
+
+.resize-handle {
+  position: absolute; right: 3px; bottom: 3px;
+  width: 16px; height: 16px; z-index: 5;
+  cursor: nwse-resize;
+  opacity: 0; transition: opacity .2s;
+}
+.calendar-panel:hover .resize-handle { opacity: .4; }
+.resize-handle::before, .resize-handle::after {
+  content: ""; position: absolute; background: var(--text-2); border-radius: 2px;
+}
+.resize-handle::before { width: 12px; height: 2px; right: 1px; bottom: 4px; transform: rotate(-45deg); }
+.resize-handle::after { width: 7px; height: 2px; right: 1px; bottom: 1px; transform: rotate(-45deg); }
+
+/* ---------- 日程详情浮层 ---------- */
+body:not(.panel-open) .day-tooltip { display: none; }
+.day-tooltip {
+  position: fixed; z-index: 80;
+  min-width: 150px; max-width: 260px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-text);
+  box-shadow: 0 12px 36px rgba(0,0,0,.3);
+  backdrop-filter: blur(calc(var(--glass-blur-px) * 0.6));
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px) scale(.94);
+  transition: opacity .22s ease, transform .32s var(--spring);
+}
+.day-tooltip.show { opacity: 1; transform: translateY(0) scale(1); }
+.tooltip-date { font-size: 11px; opacity: .65; margin-bottom: 7px; font-weight: 600; }
+.tooltip-item { display: flex; align-items: flex-start; gap: 7px; margin: 5px 0; line-height: 1.45; }
+.tooltip-item .bar { width: 3px; align-self: stretch; border-radius: 2px; flex: none; }
+.tooltip-item .time { font-weight: 700; opacity: .85; font-variant-numeric: tabular-nums; }
+.tooltip-empty { opacity: .6; }
+
+/* ---------- 其他月份日程浮层 ---------- */
+.other-popover {
+  position: absolute; z-index: 70;
+  top: 96px; left: 50%;
+  transform: translateX(-30%) scale(.9);
+  width: 250px; max-height: 300px; overflow-y: auto;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--modal-bg);
+  backdrop-filter: blur(var(--glass-blur-px)) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow);
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s ease, transform .4s var(--spring);
+}
+.other-popover.show { opacity: 1; pointer-events: auto; transform: translateX(-30%) scale(1); }
+.popover-title { font-size: 12px; font-weight: 700; color: var(--text-2); margin-bottom: 8px; }
+.popover-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 11px; cursor: pointer;
+  transition: background .2s;
+}
+.popover-item:hover { background: var(--cell-hover); }
+.popover-item .p-date { font-size: 11px; color: var(--text-2); min-width: 52px; }
+.popover-item .p-title { font-size: 12px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popover-item .p-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+/* ---------- 模态框 ---------- */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center;
+  background: rgba(0, 0, 0, .18);
+  animation: fadeIn .25s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.modal-card, .settings-card {
+  width: 380px; max-width: 92vw;
+  padding: 22px;
+  border-radius: 26px;
+  background: var(--modal-bg);
+  backdrop-filter: blur(var(--glass-blur-px)) saturate(190%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-px)) saturate(190%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 28px 80px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.4);
+  animation: modalPop .5s var(--spring);
+}
+.settings-card {
+  width: 440px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; padding: 20px 22px 16px;
+  /* 设置界面使用纯色不透明背景，不再透出后面的日历 */
+  background: var(--settings-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@keyframes modalPop { from { opacity: 0; transform: scale(.6) translateY(30px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.modal-head h3 { font-size: 18px; font-weight: 700; }
+.modal-close { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--text-2); transition: background .2s, transform .3s var(--spring); }
+.modal-close svg { width: 16px; height: 16px; }
+.modal-close:hover { background: var(--cell-hover); transform: rotate(90deg); }
+
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; }
+.field input, .field textarea, .shortcut-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  outline: none;
+  font-size: 14px;
+  transition: border .2s, box-shadow .2s;
+}
+.field input:focus, .field textarea:focus, .shortcut-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.field textarea { resize: vertical; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.color-picker { display: flex; gap: 9px; align-items: center; height: 40px; }
+.color-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--dot); transition: transform .3s var(--spring), box-shadow .2s; box-shadow: 0 0 0 0 transparent; }
+.color-dot.active { box-shadow: 0 0 0 3px var(--glass-bg), 0 0 0 5px var(--dot); transform: scale(1.05); }
+.color-dot:hover { transform: scale(1.2); }
+
+.modal-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.spacer { flex: 1; }
+.btn { padding: 9px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; transition: transform .28s var(--spring), opacity .2s, box-shadow .2s; }
+.btn:active { transform: scale(.92); }
+.btn-primary { background: var(--accent); color: #fff; box-shadow: 0 5px 14px rgba(10,132,255,.3); }
+.btn-primary:hover { box-shadow: 0 7px 18px rgba(10,132,255,.45); }
+.btn-ghost { background: var(--cell-hover); color: var(--text-1); }
+.btn-danger { background: rgba(255,69,58,.14); color: #ff453a; }
+.btn-sm { padding: 7px 12px; font-size: 12px; }
+
+/* ---------- 设置面板 ---------- */
+/* 结构：固定头部 + 可滚动分组内容 + 固定底部操作栏 */
+.settings-card .modal-head { flex: none; margin-bottom: 12px; }
+.settings-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 16px;
+  margin: 0 -8px; padding: 2px 8px 4px;
+  scrollbar-width: thin;
+}
+.settings-body::-webkit-scrollbar { width: 6px; }
+.settings-body::-webkit-scrollbar-thumb { background: var(--divider); border-radius: 3px; }
+.settings-group { display: flex; flex-direction: column; gap: 13px; }
+.settings-group + .settings-group { padding-top: 16px; border-top: 1px solid var(--divider); }
+.group-title {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 800; letter-spacing: .4px; color: var(--text-1);
+}
+.group-title::before { content: ""; width: 3px; height: 12px; border-radius: 2px; background: var(--accent); flex: none; }
+.settings-group .settings-section { margin-bottom: 0; }
+.settings-section { margin-bottom: 18px; }
+.section-label { font-size: 12px; font-weight: 700; color: var(--text-2); margin-bottom: 9px; }
+.section-hint { font-size: 11px; line-height: 1.5; color: var(--text-3); margin-top: 6px; }
+.weekrest-options { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--cell-hover); }
+.weekrest-options .section-label { margin-bottom: 8px; }
+.weekrest-options .segmented { background: rgba(120, 120, 128, .16); margin-bottom: 0; }
+.weekrest-options .section-hint { margin-top: 8px; }
+.data-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.data-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; }
+.data-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.data-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.theme-option { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 9px 4px; border-radius: 14px; font-size: 11px; color: var(--text-2); border: 2px solid transparent; transition: all .3s var(--spring); }
+.theme-option:hover { background: var(--cell-hover); transform: translateY(-2px); }
+.theme-option.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.theme-swatch { width: 38px; height: 38px; border-radius: 11px; border: 1px solid rgba(0,0,0,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.swatch-light { background: linear-gradient(135deg,#fff,#e8e8ed); }
+.swatch-dark { background: linear-gradient(135deg,#3a3a3c,#111113); }
+.swatch-custom { background: linear-gradient(135deg,#ff9a9e,#a18cd1 50%,#8fd3f4); }
+
+.bg-upload-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.upload-btn { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 12px; background: var(--cell-hover); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .2s; }
+.upload-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.upload-btn svg { width: 16px; height: 16px; }
+.slider-row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); }
+.slider-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.slider-row output { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+/* 灵动岛独立配色 */
+.island-color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.color-input { width: 42px; height: 30px; padding: 0; border: none; background: transparent; cursor: pointer; flex: none; }
+.color-input::-webkit-color-swatch-wrapper { padding: 0; }
+.color-input::-webkit-color-swatch { border: 1px solid var(--input-border); border-radius: 10px; }
+.island-color-hex { font-size: 12px; font-weight: 700; letter-spacing: .4px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.island-preview { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 14px; border-radius: 16px; background: var(--island-bg); color: var(--island-fg); box-shadow: var(--island-shadow); font-size: 11px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; transition: background .3s ease, color .3s ease, box-shadow .3s ease; }
+.island-preview-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--island-sep); flex: none; }
+
+.segmented { display: flex; padding: 3px; border-radius: 13px; background: var(--cell-hover); margin-bottom: 12px; }
+.seg { flex: 1; padding: 8px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); transition: all .35s var(--spring); }
+.seg.active { background: var(--glass-bg); color: var(--text-1); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+
+.toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 500; cursor: pointer; }
+.toggle-row input { position: absolute; opacity: 0; pointer-events: none; }
+.toggle-switch { position: relative; width: 44px; height: 26px; border-radius: 14px; background: rgba(120,120,128,.35); transition: background .3s; flex: none; }
+.toggle-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.25); transition: transform .4s var(--spring); }
+.toggle-row input:checked + .toggle-switch { background: var(--accent); }
+.toggle-row input:checked + .toggle-switch::after { transform: translateX(18px); }
+.shortcut-input { font-weight: 600; letter-spacing: .5px; }
+.settings-actions { border-top: 1px solid var(--divider); padding-top: 14px; margin-top: 14px; flex: none; }
+
+/* ---------- 编辑器内已有日程 ---------- */
+.editor-existing { margin-bottom: 14px; }
+.existing-label { font-size: 11px; font-weight: 700; color: var(--text-3); margin-bottom: 6px; }
+.existing-item { display: flex; align-items: center; gap: 7px; padding: 7px 9px; margin-bottom: 5px; border-radius: 10px; background: var(--cell-hover); font-size: 12px; }
+.existing-item .p-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.existing-item .e-time { font-weight: 700; opacity: .75; font-variant-numeric: tabular-nums; }
+.existing-item .e-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.e-btn { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: var(--text-2); font-size: 14px; transition: background .2s, transform .3s var(--spring); }
+.e-btn:hover { background: var(--cell-hover); transform: scale(1.15); }
+.e-del:hover { color: #ff453a; }
+.remind-row { margin-bottom: 14px; }
+.remind-dots::after { content: "🔔"; font-size: 8px; position: absolute; top: -4px; right: -10px; }
+
+/* 日期选择（快速添加） */
+.field input[type="date"] { color-scheme: light; }
+body[data-theme="dark"] .field input[type="date"],
+body[data-theme="custom"] .field input[type="date"] { color-scheme: dark; }
+.field-row-3 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+
+/* ---------- 灵动岛日程提醒（手动确认才收回） ---------- */
+.reminder-popup {
+  position: absolute;
+  top: 14px; left: 50%;
+  z-index: 130;
+  transform: translateX(-50%) translateY(-34px) scale(.3, .12);
+  transform-origin: top center;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .62s var(--spring), opacity .3s ease;
+}
+.reminder-popup.show {
+  transform: translateX(-50%) translateY(0) scale(1);
+  opacity: 1;
+  pointer-events: auto;
+}
+.reminder-card {
+  width: 300px;
+  padding: 15px 17px 14px;
+  border-radius: 24px;
+  background: rgba(28, 28, 30, 0.82);
+  color: #f5f5f7;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 22px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.18);
+  backdrop-filter: blur(var(--glass-blur-px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-px)) saturate(180%);
+}
+.reminder-head { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; }
+.reminder-bell { font-size: 15px; }
+.reminder-label { font-size: 11px; font-weight: 700; opacity: .7; letter-spacing: .3px; }
+.reminder-time { margin-left: auto; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: #5ac8fa; }
+.reminder-title { font-size: 16px; font-weight: 700; line-height: 1.35; margin-bottom: 4px; }
+.reminder-note { font-size: 12px; opacity: .68; line-height: 1.4; margin-bottom: 13px; }
+.reminder-note:empty { display: none; }
+.reminder-confirm {
+  display: block; width: 100%;
+  padding: 9px; border-radius: 13px;
+  background: rgba(255,255,255,.16);
+  color: #fff; font-size: 13px; font-weight: 700;
+  transition: transform .3s var(--spring), background .2s ease;
+}
+.reminder-confirm:hover { background: var(--accent); transform: scale(1.02); }
+.reminder-confirm:active { transform: scale(.96); }
+
+/* ---------- 提醒 Toast ---------- */
+.toast-stack { position: absolute; top: 80px; right: 28px; z-index: 120; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 11px; min-width: 232px; padding: 12px 15px; border-radius: 16px; background: var(--tooltip-bg); color: var(--tooltip-text); box-shadow: 0 14px 38px rgba(0,0,0,.3); backdrop-filter: blur(calc(var(--glass-blur-px) * 0.6)); opacity: 0; transform: translateX(44px) scale(.9); transition: opacity .35s ease, transform .58s var(--spring); }
+.toast.show { opacity: 1; transform: translateX(0) scale(1); }
+.toast-icon { font-size: 20px; }
+.toast-title { font-size: 13px; font-weight: 700; }
+.toast-sub { font-size: 11px; opacity: .65; margin-top: 2px; }
+
+/* ---------- 滚动条 ---------- */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(128,128,128,.4); border-radius: 3px; }
+
+/* ============================================================
+   桌面日历窗口（?mode=desktop）
+   就是弹窗里的同一张圆角卡片：同一套 DOM、同样的内边距、
+   圆角、描边、阴影和格子比例，只是常驻在桌面上，可拖动、可缩放
+   背景为真正的半透明色块：窗口本身透明，后面的真实桌面直接透出来，
+   透明度由设置面板的“背景透明度”滑块调节（--desktop-alpha）
+   ============================================================ */
+body.desktop-mode { --card-inset: 0px; background: transparent; }
+body.desktop-mode .island-zone { display: none !important; }
+
+body.desktop-mode #calendar-panel,
+body.desktop-mode #calendar-panel.open {
+  position: fixed;
+  top: var(--card-inset);
+  left: var(--card-inset);
+  right: var(--card-inset);
+  bottom: auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  max-width: none;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+  overflow: hidden;
+  /* 纯色半透明：透出后面的真实桌面，不做壁纸绘制、不做毛玻璃模糊 */
+  background: rgba(var(--desktop-bg-rgb, 255, 255, 255), var(--desktop-alpha, 0.6));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  /* 桌面窗口无边框透明，外部投影会被窗口矩形裁切出一圈直角暗边，必须去掉 */
+  box-shadow: none;
+}
+/* 桌面窗口不使用自定义背景图（避免卡片里自带一张背景） */
+body.desktop-mode .calendar-panel::before { display: none !important; }
+
+/* 顶部标题栏 = 窗口拖动区（双击空白不会最大化） */
+body.desktop-mode .panel-header { -webkit-app-region: drag; app-region: drag; cursor: grab; }
+body.desktop-mode .panel-header:active { cursor: grabbing; }
+body.desktop-mode .panel-header button { -webkit-app-region: no-drag; app-region: no-drag; cursor: pointer; }
+/* 底部提示文字同样可拖动 */
+body.desktop-mode .panel-footer { -webkit-app-region: drag; app-region: drag; }
+body.desktop-mode .panel-footer button { -webkit-app-region: no-drag; app-region: no-drag; cursor: pointer; }
+
+/* 桌面窗口不使用面板内的宽度拖柄（改为窗口八向缩放） */
+body.desktop-mode .resize-handle { display: none; }
+
+/* 关闭按钮（原“收起”按钮）换成 × 图标 */
+body.desktop-mode #collapse-btn { position: relative; }
+body.desktop-mode #collapse-btn svg { display: none; }
+body.desktop-mode #collapse-btn::before,
+body.desktop-mode #collapse-btn::after {
+  content: "";
+  position: absolute;
+  width: 13px; height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+body.desktop-mode #collapse-btn::after { transform: rotate(-45deg); }
+body.desktop-mode #collapse-btn:hover { background: rgba(255, 69, 58, .16); color: #ff453a; }
+
+/* 窗口八向缩放控制柄 */
+.win-grip {
+  position: fixed;
+  z-index: 200;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  touch-action: none;
+}
+/* 手柄贴合窗口边缘（卡片已铺满窗口），拖动卡片边/角即可缩放 */
+.win-grip.n  { top: 0; left: 28px; right: 28px; height: 10px; cursor: ns-resize; }
+.win-grip.s  { bottom: 0; left: 28px; right: 28px; height: 10px; cursor: ns-resize; }
+.win-grip.w  { left: 0; top: 28px; bottom: 28px; width: 10px; cursor: ew-resize; }
+.win-grip.e  { right: 0; top: 28px; bottom: 28px; width: 10px; cursor: ew-resize; }
+.win-grip.nw { top: 0; left: 0; width: 20px; height: 20px; cursor: nwse-resize; }
+.win-grip.ne { top: 0; right: 0; width: 20px; height: 20px; cursor: nesw-resize; }
+.win-grip.sw { bottom: 0; left: 0; width: 20px; height: 20px; cursor: nesw-resize; }
+.win-grip.se { bottom: 0; right: 0; width: 20px; height: 20px; cursor: nwse-resize; }

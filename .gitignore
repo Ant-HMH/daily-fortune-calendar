@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+dist/
+eb-cache/
+out/
+build/
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+*.tmp
+*.bak
+tmp/
+temp/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

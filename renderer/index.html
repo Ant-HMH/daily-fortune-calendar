@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日富一日</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="light">
+  <!-- 点击外部关闭日历的透明遮罩（仅面板展开、非桌面模式时显示） -->
+  <div id="outside-catcher" class="interactive" aria-hidden="true"></div>
+
+  <!-- 自定义背景图层 -->
+  <div id="panel-bg" class="panel-bg" aria-hidden="true"></div>
+
+  <!-- 顶部：灵动岛 / 小横条 -->
+  <div id="island-zone" class="island-zone interactive">
+    <button id="hint-line" class="hint-line" title="点击展开日历"></button>
+    <div id="dynamic-island" class="dynamic-island">
+      <span class="island-time" id="island-time">--:--</span>
+      <span class="island-sep"></span>
+      <span class="island-date" id="island-date">--月--日</span>
+      <span class="island-events" id="island-events"></span>
+      <span class="island-glow"></span>
+    </div>
+    <!-- 贴顶时顶部两侧向外展开的过渡圆角（与屏幕顶边直线衔接） -->
+    <span class="island-shoulder island-shoulder-left" aria-hidden="true"></span>
+    <span class="island-shoulder island-shoulder-right" aria-hidden="true"></span>
+  </div>
+
+  <!-- 灵动岛位置调整：居中参考虚线 / 右键菜单 / 拖动确认条 -->
+  <div id="island-center-guide" aria-hidden="true"></div>
+  <div id="island-menu" class="island-menu interactive hidden" role="menu">
+    <button class="island-menu-item" id="island-menu-move" role="menuitem">
+      <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
+      <span>移动位置</span>
+    </button>
+    <button class="island-menu-item hidden" id="island-menu-confirm" role="menuitem">
+      <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      <span>确认位置</span>
+    </button>
+    <button class="island-menu-item island-menu-danger hidden" id="island-menu-cancel" role="menuitem">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      <span>取消移动</span>
+    </button>
+    <div class="island-menu-adjust" id="island-menu-adjust">
+      <label class="island-adjust-row">
+        <span class="island-adjust-label">大小</span>
+        <input type="range" id="island-size-range" min="80" max="140" step="5" value="100" />
+        <span class="island-adjust-val" id="island-size-val">100%</span>
+      </label>
+      <label class="island-adjust-row">
+        <span class="island-adjust-label">圆角</span>
+        <input type="range" id="island-radius-range" min="6" max="40" step="1" value="28" />
+        <span class="island-adjust-val" id="island-radius-val">28px</span>
+      </label>
+    </div>
+  </div>
+  <div id="island-move-bar" class="island-move-bar interactive hidden">
+    <span class="island-move-tip">拖动灵动岛到合适位置</span>
+    <button id="island-move-confirm" class="island-move-btn primary">确认位置</button>
+    <button id="island-move-cancel" class="island-move-btn">取消</button>
+  </div>
+
+  <!-- 日历主面板 -->
+  <section id="calendar-panel" class="calendar-panel interactive" aria-label="日历面板">
+    <header class="panel-header">
+      <div class="month-nav">
+        <button id="other-events-prev" class="other-events-btn other-events-prev hidden" title="之前月份的日程">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+          <span id="other-events-prev-count">0</span>
+        </button>
+        <button id="prev-month" class="nav-btn" title="上个月" aria-label="上个月">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <div id="month-title" class="month-title">2026年 12月</div>
+        <button id="next-month" class="nav-btn" title="下个月" aria-label="下个月">
+          <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+        <button id="other-events-btn" class="other-events-btn hidden" title="之后月份的日程">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+          <span id="other-events-count">0</span>
+        </button>
+      </div>
+      <div class="header-actions">
+        <button id="settings-btn" class="icon-btn" title="设置" aria-label="设置">
+          <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>
+        </button>
+        <button id="collapse-btn" class="icon-btn" title="收起到顶部" aria-label="收起">
+          <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="weekdays" id="weekdays">
+      <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="weekend">六</span><span class="weekend">日</span>
+    </div>
+
+    <div class="calendar-grid" id="calendar-grid"></div>
+
+    <footer class="panel-footer">
+      <span class="footer-hint">点击日期添加日程 · 悬停查看详情</span>
+      <button id="quick-add-btn" class="quick-add-btn" title="为今天添加日程">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+        快速添加
+      </button>
+    </footer>
+    <div id="resize-handle" class="resize-handle" title="拖动调整大小"></div>
+  </section>
+
+  <!-- 日程详情浮层 -->
+  <div id="day-tooltip" class="day-tooltip" role="tooltip"></div>
+
+  <!-- 其他月份日程浮层 -->
+  <div id="other-popover" class="other-popover interactive hidden"></div>
+
+  <!-- 日程编辑器 -->
+  <div id="event-editor" class="modal-overlay hidden">
+    <div class="modal-card glass interactive" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="editor-title">添加日程</h3>
+        <button class="modal-close" data-close="event-editor" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div id="editor-existing" class="editor-existing"></div>
+      <label class="field">
+        <span>标题</span>
+        <input id="event-title-input" type="text" maxlength="60" placeholder="例如：团队会议" autocomplete="off" />
+      </label>
+      <div class="field-row-3">
+        <label class="field">
+          <span>日期</span>
+          <input id="event-date-input" type="date" />
+        </label>
+        <label class="field">
+          <span>时间</span>
+          <input id="event-time-input" type="time" />
+        </label>
+      </div>
+      <label class="field">
+        <span>颜色</span>
+        <div class="color-picker" id="color-picker">
+          <button class="color-dot active" data-color="#0a84ff" style="--dot:#0a84ff"></button>
+          <button class="color-dot" data-color="#30d158" style="--dot:#30d158"></button>
+          <button class="color-dot" data-color="#ff9f0a" style="--dot:#ff9f0a"></button>
+          <button class="color-dot" data-color="#ff453a" style="--dot:#ff453a"></button>
+          <button class="color-dot" data-color="#bf5af2" style="--dot:#bf5af2"></button>
+        </div>
+      </label>
+      <label class="toggle-row remind-row">
+        <span>到点提醒</span>
+        <input type="checkbox" id="event-remind-input" />
+        <span class="toggle-switch"></span>
+      </label>
+      <label class="field">
+        <span>备注（可选）</span>
+        <textarea id="event-note-input" rows="2" maxlength="200" placeholder="补充说明…"></textarea>
+      </label>
+      <div class="modal-actions">
+        <button id="delete-event-btn" class="btn btn-danger hidden">删除</button>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost" data-close="event-editor">取消</button>
+        <button id="save-event-btn" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置面板 -->
+  <div id="settings-panel" class="modal-overlay hidden">
+    <div class="settings-card glass interactive" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3>设置</h3>
+        <button class="modal-close" data-close="settings-panel" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+
+      <div class="settings-body">
+        <!-- ① 外观 -->
+        <section class="settings-group">
+          <div class="group-title">外观</div>
+          <div class="settings-section">
+            <div class="section-label">主题</div>
+            <div class="theme-grid" id="theme-grid">
+              <button class="theme-option" data-theme-value="light"><span class="theme-swatch swatch-light"></span><span>浅色</span></button>
+              <button class="theme-option" data-theme-value="dark"><span class="theme-swatch swatch-dark"></span><span>深色</span></button>
+              <button class="theme-option" data-theme-value="custom"><span class="theme-swatch swatch-custom"></span><span>自定义图片</span></button>
+            </div>
+          </div>
+          <div class="settings-section" id="bg-image-section">
+            <div class="section-label">自定义背景图片</div>
+            <div class="bg-upload-row">
+              <label class="upload-btn">
+                <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
+                选择图片
+                <input type="file" id="bg-image-input" accept="image/*" hidden />
+              </label>
+              <button id="clear-bg-btn" class="btn btn-ghost btn-sm">清除</button>
+            </div>
+            <label class="slider-row">
+              <span>背景亮度</span>
+              <input type="range" id="bg-brightness" min="30" max="160" value="100" />
+              <output id="bg-brightness-value">100%</output>
+            </label>
+          </div>
+          <div class="settings-section">
+            <div class="section-label">弹出日历透明度</div>
+            <label class="slider-row">
+              <span>透明度</span>
+              <input type="range" id="popup-opacity" min="0" max="90" value="70" />
+              <output id="popup-opacity-value">70%</output>
+            </label>
+            <div class="section-hint">点击灵动岛弹出的日历卡片透明度，数值越大越透明（0 为不透明）。毛玻璃模糊效果保留，只调节底色浓淡</div>
+          </div>
+          <div class="settings-section">
+            <div class="section-label">桌面日历透明度</div>
+            <label class="slider-row">
+              <span>透明度</span>
+              <input type="range" id="desktop-opacity" min="0" max="95" value="40" />
+              <output id="desktop-opacity-value">40%</output>
+            </label>
+            <div class="section-hint">桌面日历背景为纯色半透明，后面的真实桌面会透出来；数值越大越透明（0 为不透明），与上方弹出日历各自独立</div>
+          </div>
+        </section>
+
+        <!-- ② 日历显示 -->
+        <section class="settings-group">
+          <div class="group-title">日历显示</div>
+          <div class="settings-section">
+            <label class="toggle-row">
+              <span>显示农历</span>
+              <input type="checkbox" id="lunar-toggle" checked />
+              <span class="toggle-switch"></span>
+            </label>
+            <div class="section-hint">在无日程的日期数字下方显示农历与二十四节气</div>
+          </div>
+          <div class="settings-section">
+            <label class="toggle-row">
+              <span>标注法定节假日</span>
+              <input type="checkbox" id="holiday-toggle" checked />
+              <span class="toggle-switch"></span>
+            </label>
+            <div class="section-hint">节假日数字标橙、显示“休”角标，节日当天用节日名替换农历日期（数据覆盖 2024–2027）</div>
+          </div>
+          <div class="settings-section">
+            <label class="toggle-row">
+              <span>启用大小周</span>
+              <input type="checkbox" id="bigsmall-toggle" />
+              <span class="toggle-switch"></span>
+            </label>
+            <div class="section-hint">开启后单休周（周六上班、周日休息）与双休周（周六周日都休息）每周自动轮换</div>
+            <div id="weekrest-options" class="weekrest-options hidden">
+              <div class="section-label">本周作息</div>
+              <div class="segmented" id="weekrest-mode">
+                <button class="seg active" data-rest="double">本周双休</button>
+                <button class="seg" data-rest="single">本周单休</button>
+              </div>
+              <div class="section-hint">双休：本周六周日都休息；单休：仅周日休息，本周六标为“班”。下周自动切换为另一种，之后每周轮换；法定节假日以实际放假为准</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ③ 桌面日历小窗 -->
+        <section class="settings-group">
+          <div class="group-title">桌面日历小窗</div>
+          <div class="settings-section">
+            <label class="toggle-row">
+              <span>在桌面上显示独立日历</span>
+              <input type="checkbox" id="widget-toggle" checked />
+              <span class="toggle-switch"></span>
+            </label>
+          </div>
+          <div class="settings-section">
+            <label class="toggle-row">
+              <span>桌面日历始终置顶</span>
+              <input type="checkbox" id="widget-ontop-toggle" checked />
+              <span class="toggle-switch"></span>
+            </label>
+            <div class="section-hint">桌面日历与弹窗界面、功能完全一致，可拖动标题栏移动、拖动窗口边缘缩放，日程实时同步</div>
+          </div>
+        </section>
+
+        <!-- ④ 系统与启动 -->
+        <section class="settings-group">
+          <div class="group-title">系统与启动</div>
+          <div class="settings-section">
+            <div class="section-label">顶部形态</div>
+            <div class="segmented" id="island-mode">
+              <button class="seg active" data-mode="island">灵动岛</button>
+              <button class="seg" data-mode="line">小横条</button>
+              <button class="seg" data-mode="none">不显示</button>
+            </div>
+            <div class="section-hint">设为“不显示”时，顶部入口隐藏，日历只能通过快捷键或托盘图标打开；日程提醒弹窗仍会正常出现</div>
+          </div>
+          <div class="settings-section" id="island-color-section">
+            <div class="section-label">灵动岛颜色</div>
+            <div class="island-color-row">
+              <input type="color" id="island-color-input" class="color-input" value="#161618" aria-label="选择灵动岛颜色" />
+              <span class="island-color-hex" id="island-color-hex">#161618</span>
+              <span class="island-preview" aria-hidden="true"><span>12:30</span><b class="island-preview-sep"></b><span>12月20日</span></span>
+              <span class="spacer"></span>
+              <button id="island-color-reset" class="btn btn-ghost btn-sm">恢复默认</button>
+            </div>
+            <div class="section-hint">灵动岛的独立配色，不随主题变化；岛内文字会按底色深浅自动适配，仅“灵动岛”形态下生效</div>
+          </div>
+          <div class="settings-section">
+            <div class="section-label">全局快捷键</div>
+            <input type="text" id="shortcut-input" class="shortcut-input" value="Ctrl+Alt+C" placeholder="例如 Ctrl+Alt+C" />
+            <div class="section-hint">在任意界面按下快捷键，随时唤出日历</div>
+          </div>
+          <div class="settings-section">
+            <label class="toggle-row">
+              <span>始终显示在最前</span>
+              <input type="checkbox" id="ontop-toggle" checked />
+              <span class="toggle-switch"></span>
+            </label>
+            <div class="section-hint">灵动岛与弹出日历始终保持在其它窗口之上</div>
+          </div>
+          <div class="settings-section">
+            <label class="toggle-row">
+              <span>开机自动启动</span>
+              <input type="checkbox" id="autostart-toggle" />
+              <span class="toggle-switch"></span>
+            </label>
+            <div class="section-hint">登录 Windows 后自动运行日富一日，无需手动打开</div>
+          </div>
+        </section>
+
+        <!-- ⑤ 日程数据 -->
+        <section class="settings-group">
+          <div class="group-title">日程数据</div>
+          <div class="settings-section">
+            <div class="data-actions">
+              <button id="export-events-btn" class="btn btn-ghost data-btn" title="把全部日程导出为 JSON 文件">
+                <svg viewBox="0 0 24 24"><path d="M12 15V4m0 11-4-4m4 4 4-4M5 19h14" /></svg>
+                导出所有日程
+              </button>
+              <button id="import-events-btn" class="btn btn-ghost data-btn" title="从 JSON 文件导入日程">
+                <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" /></svg>
+                导入日程
+              </button>
+            </div>
+            <div class="section-hint">导出为 JSON 文件（含全部日期、时间、备注、颜色与提醒），可拷贝到另一台电脑后用“导入日程”恢复；导入时可选择合并或覆盖现有日程</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-actions settings-actions">
+        <button id="quit-btn" class="btn btn-ghost">退出程序</button>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" data-close="settings-panel">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 灵动岛日程提醒（需手动确认才收回） -->
+  <div id="reminder-popup" class="reminder-popup interactive hidden" role="alertdialog">
+    <div class="reminder-card glass">
+      <div class="reminder-head">
+        <span class="reminder-bell">🔔</span>
+        <span class="reminder-label">日程提醒</span>
+        <span id="reminder-time" class="reminder-time"></span>
+      </div>
+      <div id="reminder-title" class="reminder-title"></div>
+      <div id="reminder-note" class="reminder-note"></div>
+      <button id="reminder-confirm" class="reminder-confirm">知道了</button>
+    </div>
+  </div>
+
+  <!-- 提醒通知 -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
