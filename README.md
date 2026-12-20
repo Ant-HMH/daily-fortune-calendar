@@ -6,6 +6,20 @@
 
 ---
 
+## 下载
+
+本仓库为私有仓库，安装包随 [Releases](../../releases) 提供（Windows x64）：
+
+| 文件 | 说明 |
+| --- | --- |
+| `RiFuYiRi-1.0.0-Setup.exe` | NSIS 安装包，可选安装目录并创建桌面快捷方式 |
+| `RiFuYiRi-1.0.0-portable.zip` | 解压即用的免安装绿色版 |
+| `RiFuYiRi-1.0.0-win-x64.exe` | 独立可执行文件，需与同目录资源一起使用 |
+
+升级或重装不会丢失数据：日程与设置保存在 `%APPDATA%\liquid-calendar\liquid-calendar-state.json`。
+
+---
+
 ## 功能特性
 
 ### 形态与动效
