@@ -1576,6 +1576,29 @@
       if (normalizeBigSmallWeek()) { saveState(); applySettings(); renderCalendar(); }
     }, 60000);
 
+    // 跨天检测：过 0 点后自动把日历刷新到今天（主窗口 + 桌面小窗都执行）
+    // 原逻辑只在初始化/增删改日程/手动切月/跨周时重绘日历，缺少跨天触发，
+    // 导致过了午夜"今天"高亮停在昨天、跨月时视图仍指向上个月。
+    let _lastDayKey = todayKey();
+    setInterval(() => {
+      const nowKey = todayKey();
+      if (nowKey === _lastDayKey) return;
+      const prevKey = _lastDayKey;
+      _lastDayKey = nowKey;
+
+      const t = new Date();
+      // 仅当用户原本停在"昨天所在月"时跟随切到新月份；
+      // 若用户主动翻到别的月份浏览，则不打扰
+      if (view.year === Number(prevKey.slice(0, 4)) &&
+          view.month === Number(prevKey.slice(5, 7)) - 1) {
+        view.year = t.getFullYear();
+        view.month = t.getMonth();
+      }
+      renderCalendar();   // 重绘网格，"今天"高亮移到新的一天
+      updateIsland();     // 更新灵动岛日期 / 今日日程
+      checkReminders();
+    }, 30000);            // 每 30 秒检查一次
+
     // Electron：以主进程共享数据源为准，接收其它窗口的同步
     if (api.isElectron && api.storeGet) {
       api.storeGet().then((shared) => {
